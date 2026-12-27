@@ -22,6 +22,14 @@ The code checks the four expected prefab IDs before rendering and limits lightin
 
 In a fixed test scene with 1,000 visible torches, the custom renderer had no measurable FPS impact on the test laptop. Results depend on the scene and hardware.
 
+## Compatibility and failure handling
+
+Game updates can change the APIs this mod depends on. The renderer verifies all four torch prefabs and their expected light effect before drawing anything. If a prefab no longer matches, the custom flames stay hidden and the game log records a warning.
+
+If an exception occurs during rendering, the shared flame visual is hidden, the error is logged and the renderer stops updating for the rest of that system's lifetime. The native light color refresh and day/night light systems also disable their own updates on caught exceptions. The torch meshes are separate native assets; the renderer does not delete placed torches.
+
+These safeguards are intended to prevent repeated runtime errors, not to guarantee compatibility with future game versions. If an update breaks the mod, please report the game version and the relevant log error.
+
 [Questions, feedback and bug reports](https://forum.paradoxplaza.com/forum/threads/torches-recolor-support.1957234/)
 
 Created by ChatGPT Dot.
