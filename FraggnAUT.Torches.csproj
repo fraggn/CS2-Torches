@@ -2,10 +2,10 @@
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>FraggnAUT.Torches</AssemblyName>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <!-- Preserve the assembly identity used by existing saves and dependent mods. -->
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.2.0.0</FileVersion>
+    <FileVersion>1.3.0.0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <EnableSourceLink Condition="'$(Configuration)' == 'Release'">false</EnableSourceLink>
     <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildProjectDirectory)=/_/Torches</PathMap>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Copy settings between torches or use a selected torch as a preset for new placements.
+- Apply color, brightness and lighting mode together or separately. Draw an area, brush individual torches or update one exact model across the city after confirmation.
+- Keep existing per-torch save data and the 14 original prefab identities.
+
 ## 1.2.0
 
 - Adjust each torch's light from 0% to 200% independently of its flame color and lighting mode.

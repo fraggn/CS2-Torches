@@ -212,7 +212,7 @@ namespace FraggnAUT.Torches
             renderer.lightProbeUsage = LightProbeUsage.Off;
         }
 
-        static Camera GetCamera()
+        internal static Camera GetCamera()
         {
             var c = Camera.main;
             if (c != null && c.isActiveAndEnabled)

@@ -74,6 +74,7 @@ namespace FraggnAUT.Torches
             tools = World.GetOrCreateSystemManaged<ToolSystem>();
             selection = World.GetOrCreateSystemManaged<SelectedInfoUISystem>();
             flames = World.GetOrCreateSystemManaged<FlameRenderSystem>();
+            CreateBatchBindings();
             AddBinding(mode = new ValueBinding<int>(Group, "mode", -1));
             AddBinding(color = new ValueBinding<int>(Group, "color", 0));
             AddBinding(new TriggerBinding<int, int>(Group, "setColor", SetSelectedColor));
@@ -90,13 +91,13 @@ namespace FraggnAUT.Torches
             if (!Active) return Entity.Null;
             Entity e = selection.selectedEntity;
             if (!flames.IsOwnColorTorch(e)) e = tools.selected;
-            return flames.IsOwnColorTorch(e) && !EntityManager.HasComponent<Deleted>(e)
-                && !EntityManager.HasComponent<Temp>(e) ? e : Entity.Null;
+            return Editable(e) ? e : Entity.Null;
         }
 
         protected override void OnUpdate()
         {
             base.OnUpdate();
+            UpdateBatch();
             Entity next = GetSelectedTorch();
             if (next != current)
             {
@@ -109,71 +110,73 @@ namespace FraggnAUT.Torches
             brightness.Update(CurrentBrightness);
         }
 
-        int CurrentBrightness => current != Entity.Null && EntityManager.HasComponent<TorchBrightnessData>(current)
-            ? EntityManager.GetComponentData<TorchBrightnessData>(current).Percent : TorchBrightness.Default;
+        bool Selected(int expectedToken) => Active && expectedToken == selectionToken &&
+            current != Entity.Null && current == GetSelectedTorch();
 
-        // The native lighting job also needs to see torches that only have a
-        // brightness or color setting. Leave their original mode untouched.
-        void EnsureMode()
+        int CurrentBrightness => current == Entity.Null ? TorchBrightness.Default : GetBrightness(current);
+        int GetBrightness(Entity e) => EntityManager.HasComponent<TorchBrightnessData>(e)
+            ? EntityManager.GetComponentData<TorchBrightnessData>(e).Percent : TorchBrightness.Default;
+        TorchStyle ReadStyle(Entity e) =>
+            new TorchStyle(flames.GetColorSetting(e), GetBrightness(e), flames.GetMode(e));
+
+        bool Editable(Entity e) => flames.IsOwnColorTorch(e) &&
+            !EntityManager.HasComponent<Deleted>(e) && !EntityManager.HasComponent<Temp>(e) &&
+            EntityManager.HasComponent<Game.Objects.Transform>(e);
+
+        void Write<T>(Entity e, T data) where T : unmanaged, IComponentData
         {
-            if (!EntityManager.HasComponent<TorchModeData>(current))
-                EntityManager.AddComponentData(current, new TorchModeData());
+            if (EntityManager.HasComponent<T>(e)) EntityManager.SetComponentData(e, data);
+            else EntityManager.AddComponentData(e, data);
+        }
+
+        // Recheck identity immediately before mutation, including after a preview.
+        // Never write a prefab, MeshColor or another object's light.
+        bool ApplyStyle(Entity e, TorchStyle source, TorchFields fields)
+        {
+            if (!Active || !TorchStyle.Valid(fields) || !Editable(e)) return false;
+            var old = ReadStyle(e);
+            var next = old.With(source, fields);
+            if (old.Mode == next.Mode && old.Color == next.Color && old.Brightness == next.Brightness)
+                return false;
+
+            // The light job needs a mode even if only color or brightness changed.
+            if (old.Mode != next.Mode || !EntityManager.HasComponent<TorchModeData>(e))
+                Write(e, new TorchModeData { Value = next.Mode });
+            if (old.Brightness != next.Brightness)
+            {
+                if (next.Brightness == TorchBrightness.Default)
+                    EntityManager.RemoveComponent<TorchBrightnessData>(e);
+                else Write(e, new TorchBrightnessData(next.Brightness));
+            }
+            if (old.Color != next.Color)
+            {
+                if (next.Color == 0) EntityManager.RemoveComponent<TorchColorData>(e);
+                else Write(e, new TorchColorData(next.Color));
+                flames.Colors.Forget(e);
+            }
+            if (old.Color != next.Color || old.Mode != next.Mode) flames.InvalidateModes();
+            return true;
         }
 
         void SetSelectedBrightness(int requested, int expectedToken)
         {
-            if (!Active || !TorchBrightness.AcceptClick(requested, expectedToken, selectionToken)
-                || current == Entity.Null || current != GetSelectedTorch()
-                || CurrentBrightness == requested) return;
-            if (requested == TorchBrightness.Default)
-                EntityManager.RemoveComponent<TorchBrightnessData>(current);
-            else
-            {
-                EnsureMode();
-                var data = new TorchBrightnessData(requested);
-                if (EntityManager.HasComponent<TorchBrightnessData>(current))
-                    EntityManager.SetComponentData(current, data);
-                else
-                    EntityManager.AddComponentData(current, data);
-            }
-            brightness.Update(requested);
+            if (!Selected(expectedToken) || !TorchBrightness.Valid(requested)) return;
+            if (ApplyStyle(current, new TorchStyle(0, requested, 0), TorchFields.Brightness))
+                brightness.Update(requested);
         }
 
         void SetSelectedColor(int requested, int expectedToken)
         {
-            if (!Active || !TorchColors.AcceptClick(requested, expectedToken, selectionToken)
-                || current == Entity.Null || current != GetSelectedTorch()
-                || flames.GetColorSetting(current) == requested) return;
-            if (requested == 0)
-                EntityManager.RemoveComponent<TorchColorData>(current);
-            else
-            {
-                EnsureMode();
-                var data = new TorchColorData(requested);
-                if (EntityManager.HasComponent<TorchColorData>(current))
-                    EntityManager.SetComponentData(current, data);
-                else
-                    EntityManager.AddComponentData(current, data);
-            }
-            color.Update(requested);
-            flames.Colors.Forget(current);
-            flames.InvalidateModes();
+            if (!Selected(expectedToken) || !TorchColors.Valid(requested)) return;
+            if (ApplyStyle(current, new TorchStyle(requested, 100, 0), TorchFields.Color))
+                color.Update(requested);
         }
 
         void SetSelectedMode(int requested, int expectedToken)
         {
-            // Reject stale clicks (selection changed since the panel was drawn).
-            if (!Active || !TorchModeRules.AcceptClick(requested, expectedToken, selectionToken) || current == Entity.Null
-                || current != GetSelectedTorch()) return;
-            if (flames.GetMode(current) == requested) return;
-            var data = new TorchModeData { Value = requested };
-            if (EntityManager.HasComponent<TorchModeData>(current))
-                EntityManager.SetComponentData(current, data);
-            else
-                EntityManager.AddComponentData(current, data);
-            mode.Update(requested);
-            flames.InvalidateModes();
-            Mod.Log.Info("Torch mode changed: " + current + " " + (TorchMode)requested);
+            if (!Selected(expectedToken) || !TorchModeRules.IsValid(requested)) return;
+            if (ApplyStyle(current, new TorchStyle(0, 100, requested), TorchFields.Mode))
+                mode.Update(requested);
         }
     }
 }

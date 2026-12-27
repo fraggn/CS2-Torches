@@ -9,7 +9,7 @@ namespace FraggnAUT.Torches
         internal static readonly ILog Log = LogManager.GetLogger("FraggnAUT.Torches").SetShowsErrorsInUI(false);
         public void OnLoad(UpdateSystem u)
         {
-            Log.Info("Torches 1.2.0: shared flame renderer, native color and per-instance lighting modes");
+            Log.Info("Torches 1.3.0: shared flame renderer, native color and per-instance lighting modes");
             u.UpdateAt<FlameRenderSystem>(SystemUpdatePhase.Rendering);
             u.UpdateBefore<NativeLightRefreshSystem, Game.Rendering.EffectTransformSystem>(SystemUpdatePhase.Rendering);
             u.UpdateBefore<TorchModeLightSystem, Game.Effects.LightCullingSystem>(SystemUpdatePhase.Rendering);
@@ -18,7 +18,7 @@ namespace FraggnAUT.Torches
 
         public void OnDispose()
         {
-            Log.Info("Torches 1.2.0 disposed");
+            Log.Info("Torches 1.3.0 disposed");
         }
     }
 }

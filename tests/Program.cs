@@ -153,9 +153,35 @@ static class Program
         Check(p.Slot(1) == 0 && p.Dirty.Count == 0, "Empty palette");
     }
 
+    static void Batch()
+    {
+        var old = new TorchStyle(101, 42, 2);
+        var source = new TorchStyle(22195, 0, 1);
+        for (int i = 1; i < 8; ++i)
+        {
+            var next = old.With(source, (TorchFields)i);
+            Check(next.Color == ((i & 1) != 0 ? 22195 : 101), "color mask");
+            Check(next.Brightness == ((i & 2) != 0 ? 0 : 42), "brightness mask");
+            Check(next.Mode == ((i & 4) != 0 ? 1 : 2), "mode mask");
+            int preview = next.Preview((TorchFields)i);
+            Check((preview >> 26) == i && (preview & 65535) == next.Color &&
+                ((preview >> 16) & 255) == next.Brightness && ((preview >> 24) & 3) == next.Mode, "preview");
+        }
+        foreach (int i in new [] { -1, 0, 8, 255 })
+            Check(old.With(source,(TorchFields)i).Equals(old), "invalid fields");
+        Check(TorchSelection.Valid("010",3,false), "select middle candidate");
+        Check(TorchSelection.Valid(new string('1',100),100,false), "select 100");
+        foreach (var mask in new[] { null, "", "000", "10", "1010", "1a1" })
+            Check(!TorchSelection.Valid(mask,3,false), "invalid preview");
+        Check(!TorchSelection.Valid("111",3,true) && TorchSelection.Valid("",3,true), "city confirmation");
+        Check(!TorchSelection.Valid("",0,true), "empty city");
+        Check(old.With(new TorchStyle(0,100,0),TorchFields.All).Equals(new TorchStyle(0,100,0)), "defaults");
+    }
+
+
     public static void Main()
     {
-        Modes(); Brightness(); ColorSettings(); Selection(); Colors(); Palette();
-        Console.WriteLine($"PASS {checks} checks for modes, selection, color retries and palette");
+        Batch(); Modes(); Brightness(); ColorSettings(); Selection(); Colors(); Palette();
+        Console.WriteLine($"PASS {checks} checks for batch settings, areas, modes, selection, color retries and palette");
     }
 }

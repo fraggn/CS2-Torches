@@ -67,6 +67,56 @@ namespace FraggnAUT.Torches
         }
     }
 
+    [Flags]
+    internal enum TorchFields { Color = 1, Brightness = 2, Mode = 4, All = 7 }
+
+    // Only the three existing save components are persisted. A snapshot contains
+    // values, never an entity reference or a shared prefab/material.
+    internal readonly struct TorchStyle
+    {
+        public readonly int Color, Brightness, Mode;
+        public TorchStyle(int color, int brightness, int mode)
+        {
+            Color = TorchColors.Normalize(color);
+            Brightness = TorchBrightness.Normalize(brightness);
+            Mode = TorchModeRules.Normalize(mode);
+        }
+
+        public TorchStyle With(TorchStyle source, TorchFields fields)
+        {
+            if (!Valid(fields)) return this;
+            return new TorchStyle(
+                (fields & TorchFields.Color) != 0 ? source.Color : Color,
+                (fields & TorchFields.Brightness) != 0 ? source.Brightness : Brightness,
+                (fields & TorchFields.Mode) != 0 ? source.Mode : Mode);
+        }
+
+        public static bool Valid(TorchFields fields) => fields != 0 && (fields & ~TorchFields.All) == 0;
+        // A single atomic UI value. -1 denotes no snapshot.
+        public int Preview(TorchFields fields) =>
+            Color | (Brightness << 16) | (Mode << 24) | ((int)fields << 26);
+    }
+
+    // A view-bound selection can address only the immutable list of candidates
+    // sent by the simulation. No entity identifiers are accepted from the UI.
+    internal static class TorchSelection
+    {
+        public const int Scale = 9999;
+        public static bool Valid(string mask, int count, bool citywide)
+        {
+            if (count < 1 || mask == null) return false;
+            if (citywide) return mask.Length == 0;
+            if (mask.Length != count) return false;
+            bool any = false;
+            foreach (char bit in mask)
+            {
+                if (bit == '1') any = true;
+                else if (bit != '0') return false;
+            }
+            return any;
+        }
+    }
+
     // Only eligible items enter this collection. The common case is a single sort.
     // On overflow, a max-heap keeps the farthest retained item at the root.
     internal sealed class Nearest<T> where T : IComparable<T>

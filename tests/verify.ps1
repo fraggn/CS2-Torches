@@ -11,7 +11,7 @@ node "$PSScriptRoot\ui.mjs"
 if ($LASTEXITCODE) { throw 'Panel tests failed' }
 
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($dll).ProductVersion
-if ($version -ne '1.2.0' -or
+if ($version -ne '1.3.0' -or
     !(Select-String -Quiet -SimpleMatch -LiteralPath "$root\FraggnAUT.Torches.mjs" -Pattern "Version: $version")) {
     throw 'DLL and UI release versions must match'
 }

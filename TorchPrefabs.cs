@@ -60,6 +60,8 @@ namespace FraggnAUT.Torches
             new Definition("TorchGraphite01", "a8e44f1db113581b8729a3b994b9641a", new float3(0f, 1.58f, 0f)),
             new Definition("TorchWallGraphite01", "72448c8dd5ec55378f33cf9bfe05937c", new float3(0f, 0.587f, 0.226f)),
         };
+        static readonly string[] Labels = { "Wooden", "Bamboo", "Forged", "Basket", "Castle Guard", "Stainless Steel", "Graphite" };
+        public static string Label(int kind) => Labels[kind / 2] + (IsWall(kind) ? " Wall Torch" : " Torch");
         public static int Count => Definitions.Length;
         public static bool IsWall(int kind) => Definitions[kind].Wall;
         public static float3 Offset(int kind) => Definitions[kind].Offset;

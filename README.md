@@ -1,18 +1,38 @@
-# Torches 1.2.0
+# Torches 1.3.0
 
-[Torches on Paradox Mods](https://mods.paradoxplaza.com/mods/174363/Windows) adds seven pairs of standing and wall-mounted torches to Cities: Skylines II. Find them under **Park Props** or search for **Torch** in Find It.
+[Torches on Paradox Mods](https://mods.paradoxplaza.com/mods/174363/Windows) adds seven pairs of standing and wall torches to Cities: Skylines II. Find them under **Park Props** or search for **Torch** in Find It.
 
-Select a placed torch to open **Torch lighting**. Each torch saves its own settings with your city.
+Select a torch to adjust its flame color, brightness and lighting mode. Your city saves these settings for each torch. Existing torches keep their settings.
 
 - **Always On**, **Always Off** or **Automatic**. Automatic lights the torch at night.
-- **Hue** and **Saturation** change the flame and the light it casts. **Default** restores the original color or your [Recolor](https://mods.paradoxplaza.com/mods/84638/Windows) override.
-- **Brightness** adjusts the light from 0% to 200%. At 0% a lit torch still shows its flame. Click the percentage to reset to 100% without changing the color or mode. Existing torches start at 100%.
+- **Hue** and **Saturation** change both the flame and the light. **Default** restores the original color or your optional [Recolor](https://mods.paradoxplaza.com/mods/84638/Windows) override.
+- **Brightness** changes the light from 0% to 200%. At 0% a lit flame remains visible. Click the percentage to reset to 100%.
+
+## Edit multiple torches
+
+**To match every torch of one model**, set up one torch, then choose **Extra → This model → Citywide → Apply**. Check the count before confirming. Standing and wall versions are separate.
+
+[![Extra menu, area and brush controls, and a citywide confirmation](images/guide.png)](images/guide.png)
+
+Under **Extra**, check the settings you want to transfer. Color, brightness and mode are all checked initially.
+
+| Action | How it works |
+| --- | --- |
+| Copy / Paste | Click **Copy**, select another torch, then **Paste**. Only the checked settings change. |
+| This model / All torches | Restrict area selection and new placements to the exact model or include all 14 Torches models. |
+| Select area → Area | Click the corners, then the first point to close the shape. Right-click to undo the last point. |
+| Select area → Brush | Drag to select and right-drag to deselect. Use **−** and **+** to resize the brush. You can refine an area with the brush. |
+| Use for new torches | Matching torches placed next inherit the checked settings. **Update preset** captures a new selection. The red **×** stops it. |
+
+**Area** and **Brush** select torch heads in the current view, including those behind other objects. Check the rings and count, then click **Apply**. **Clear** starts over. **Cancel**, Escape or a camera change discards the preview. No district is created.
+
+Only this mod’s torches are eligible. **Default** uses each target’s own original or Recolor color. Copying lighting settings does not change materials. The clipboard and placement preset reset when you load another city or leave the session.
 
 | Flame colors | Brightness at 0%, 100% and 200% |
 | --- | --- |
-| [![Seven pairs of torches in seven colors](images/colors.jpg)](images/colors.jpg) | [![Three groups of torches casting different amounts of light](images/brightness.jpg)](images/brightness.jpg) |
+| [![Seven pairs in seven colors](images/colors.jpg)](images/colors.jpg) | [![Three brightness levels](images/brightness.jpg)](images/brightness.jpg) |
 
-## Models in 1.2.0
+## Models
 
 | Design | Standing | Wall-mounted | Distant standing / wall |
 | --- | ---: | ---: | ---: |
@@ -40,9 +60,9 @@ Adjust the path to your installation. The result is `bin/Release/net472/FraggnAU
 
 ## Checking a build
 
-Run `pwsh -NoProfile -File tests/verify.ps1` on Windows with PowerShell 7, .NET SDK 10 and Node.js. Pass `-GameManaged "path-to-Managed"` for a non-default installation. This builds the release, exercises selection, modes, color retries and palette behavior, checks the lighting modes, color and brightness sliders, and reset controls with a simulated game UI, and validates release metadata and light guards against game types. To run just the portable logic checks, use `dotnet run --project tests/Regression.csproj -c Release`.
+Run `pwsh -NoProfile -File tests/verify.ps1` on Windows with PowerShell 7, .NET SDK 10 and Node.js. The tests use the local game assemblies. Pass `-GameManaged "path-to-Managed"` for other game locations.
 
-Test in the game as well. Load a city containing all 14 torch variants, check the three modes at day, night and dawn, and check that changing colors updates both the flame and the light. Save and reload torches with different brightness levels. Check that the values stay with the right torch and that a lit torch at 0% still shows its flame. Test large groups with the camera fixed, then move the camera and check which torches keep their flames.
+The suite covers the settings, selection filters, stale events, light ownership and UI interactions, including area and brush selection. In game, load an older save, compare a standing model with its wall version and include unrelated props in the selection. Check that the preview does not edit anything until you click Apply.
 
 ## Renderer
 
