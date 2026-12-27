@@ -1,0 +1,116 @@
+using System;
+using System.Linq;
+using FraggnAUT.Torches;
+
+static class Program
+{
+    static int checks;
+    static void Check(bool condition, string name)
+    {
+        if (!condition) throw new Exception(name);
+        checks++;
+    }
+
+    static void Modes()
+    {
+        Check(TorchModeRules.IsLit(0, false) && TorchModeRules.IsLit(0, true), "Legacy default");
+        Check(!TorchModeRules.IsLit(1, false) && !TorchModeRules.IsLit(1, true), "Always off");
+        Check(!TorchModeRules.IsLit(2, false) && TorchModeRules.IsLit(2, true), "Automatic");
+        Check(!TorchModeRules.IsValid(-1) && !TorchModeRules.IsValid(3), "Reject invalid UI values");
+        Check(TorchModeRules.Normalize(int.MaxValue) == 0 && TorchModeRules.Normalize(2) == 2,
+            "Save normalization");
+        Check(TorchModeRules.AcceptClick(2, 11, 11) && !TorchModeRules.AcceptClick(2, 11, 12)
+            && !TorchModeRules.AcceptClick(3, 11, 11), "Selection token and bounds");
+    }
+
+    static void Selection()
+    {
+        var nearest = new Nearest<int>(1024);
+        for (int i = 0; i < 1025; ++i)
+            if (TorchModeRules.IsLit(i == 1024 ? 0 : 1, false)) nearest.Add(i);
+        nearest.Sort();
+        Check(nearest.Count == 1 && nearest[0] == 1024, "1024 dark torches must not hide a lit one");
+        foreach (int total in new[] { 0, 1, 255, 256, 1023, 1024, 1025, 12000 })
+        {
+            var random = new Random(total);
+            int[] shuffled = Enumerable.Range(0, total).OrderBy(_ => random.Next()).ToArray();
+            foreach (var order in new[] { shuffled, shuffled.Reverse().ToArray(), shuffled.OrderDescending().ToArray() })
+            {
+                nearest.Clear();
+                foreach (int n in order) nearest.Add(n);
+                nearest.Sort();
+                Check(nearest.Count == Math.Min(total, 1024) && nearest.Total == total, "Capacity and count");
+                Check(Enumerable.Range(0, nearest.Count).All(i => nearest[i] == i), "Nearest regardless of order");
+            }
+        }
+        var ties = new Nearest<(float distance, int index)>(2);
+        ties.Add((3, 9)); ties.Add((3, 1)); ties.Add((3, 5)); ties.Sort();
+        Check(ties[0].index == 1 && ties[1].index == 5, "Ties at cutoff");
+    }
+
+    static void Colors()
+    {
+        var colors = new LightColors<int>(16);
+        void Scan(uint color)
+        {
+            colors.BeginScan();
+            colors.Observe(1, color);
+            colors.EndScan();
+        }
+        Scan(0x123456);
+        Check(colors.Pending.Count == 1, "First refresh");
+        colors.Pending.Clear(); // Effect buffer missing. No acknowledgement.
+        Scan(0x123456);
+        Check(colors.Pending.Count == 1, "Retry after skipped refresh");
+        Scan(0x123457);
+        Check(colors.Pending.Single().Value == 0x123457, "Newest color replaces stale retry");
+        colors.Acknowledge(1, 0x123457);
+        Scan(0x123457);
+        Check(colors.Pending.Count == 0, "No repeated requests once queued");
+        Scan(0x123456);
+        Check(colors.Pending.Count == 1, "Small color changes still matter");
+        colors.Acknowledge(1, 0x123456);
+        colors.BeginScan(); colors.EndScan();
+        Scan(0x123456);
+        Check(colors.Pending.Count == 1, "Newly visible torch");
+        colors.Acknowledge(1, 0x123456);
+        colors.Clear();
+        Scan(0x123456);
+        Check(colors.Pending.Count == 1, "Clear on city change");
+    }
+
+    static void Palette()
+    {
+        var p = new FlamePalette();
+        void Scan(params uint[] colors)
+        {
+            p.BeginScan();
+            foreach (uint c in colors) p.Request(c);
+            p.Resolve();
+        }
+        Scan(0xff520f, 0xfd500d);
+        Check(p.Count == 0 && p.Slot(0xfd500d) == 0, "Near-default color");
+        Scan(200, 300, 200);
+        int a = p.Slot(200), b = p.Slot(300);
+        Check(a != b && p.Dirty.Count == 2, "Deduplicate requests");
+        Scan(100, 200, 300);
+        Check(p.Dirty.Count == 1 && a == p.Slot(200) && b == p.Slot(300), "No slot shifting");
+        Scan(300);
+        Check(p.Dirty.Count == 0 && p.Slot(300) == b && p.Slot(200) != a, "Exclude inactive slots");
+        Scan(200, 300, 100);
+        Check(p.Dirty.Count == 0, "Reuse cached tiles");
+        Scan(Enumerable.Range(0, 16).Select(i => (uint)i).Reverse().ToArray());
+        Check(p.Count == 15 && p.Slot(15) == p.Slot(14), "Overflow chooses nearest active color");
+        Check(Enumerable.Range(0,15).All(c => p[p.Slot((uint)c)] == c), "15 exact colors including black");
+        Scan(Enumerable.Range(1, 15).Select(i => (uint)i).ToArray());
+        Check(p.Dirty.Count == 1, "Full palette replacement updates just one tile");
+        Scan();
+        Check(p.Slot(1) == 0 && p.Dirty.Count == 0, "Empty palette");
+    }
+
+    public static void Main()
+    {
+        Modes(); Selection(); Colors(); Palette();
+        Console.WriteLine($"PASS {checks} checks for modes, selection, color retries and palette");
+    }
+}

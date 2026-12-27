@@ -2,7 +2,7 @@
  * Cities: Skylines II UI Module
  * Id: FraggnAUT.Torches
  * Author: FraggnAUT
- * Version: 1.0.0
+ * Version: 1.0.1
  * Dependencies:
  */
 const group = "FraggnAUT.Torches";

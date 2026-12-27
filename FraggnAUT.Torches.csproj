@@ -2,15 +2,23 @@
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>FraggnAUT.Torches</AssemblyName>
+    <Version>1.0.1</Version>
+    <!-- Preserve the assembly identity used by existing saves and dependent mods. -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink Condition="'$(Configuration)' == 'Release'">false</EnableSourceLink>
+    <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildProjectDirectory)=/_/Torches</PathMap>
     <LangVersion>latest</LangVersion>
     <OutputType>Library</OutputType>
-    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <AutomaticallyUseReferenceAssemblyPackages>true</AutomaticallyUseReferenceAssemblyPackages>
     <GameManaged Condition="'$(GameManaged)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\Cities Skylines II\Cities2_Data\Managed</GameManaged>
     <RestoreIgnoreFailedSources>true</RestoreIgnoreFailedSources>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+    <Reference Include="Unity.Burst"><HintPath>$(GameManaged)\Unity.Burst.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Game"><HintPath>$(GameManaged)\Game.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Unity.Entities"><HintPath>$(GameManaged)\Unity.Entities.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Unity.Mathematics"><HintPath>$(GameManaged)\Unity.Mathematics.dll</HintPath><Private>false</Private></Reference>
@@ -21,13 +29,8 @@
     <Reference Include="Colossal.Core"><HintPath>$(GameManaged)\Colossal.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Colossal.Logging"><HintPath>$(GameManaged)\Colossal.Logging.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Colossal.Mathematics"><HintPath>$(GameManaged)\Colossal.Mathematics.dll</HintPath><Private>false</Private></Reference>
-      <Reference Include="Colossal.Collections"><HintPath>$(GameManaged)\Colossal.Collections.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Colossal.Collections"><HintPath>$(GameManaged)\Colossal.Collections.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Colossal.IO.AssetDatabase"><HintPath>$(GameManaged)\Colossal.IO.AssetDatabase.dll</HintPath><Private>false</Private></Reference>
-  <Reference Include="Colossal.UI.Binding"><HintPath>$(GameManaged)\Colossal.UI.Binding.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Colossal.UI.Binding"><HintPath>$(GameManaged)\Colossal.UI.Binding.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>
-
-
-
-
-
