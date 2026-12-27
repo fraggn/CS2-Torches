@@ -127,6 +127,7 @@ namespace FraggnAUT.Torches
                     Entities = GetEntityTypeHandle(),
                     Modes = GetComponentTypeHandle<TorchModeData>(true),
                     Colors = GetComponentTypeHandle<TorchColorData>(true),
+                    Brightness = GetComponentTypeHandle<TorchBrightnessData>(true),
                     Prefabs = GetComponentTypeHandle<PrefabRef>(true),
                     Entries = GetBufferTypeHandle<EnabledEffect>(true),
                     Sources = GetBufferLookup<Effect>(true),
@@ -149,6 +150,7 @@ namespace FraggnAUT.Torches
             [ReadOnly] public EntityTypeHandle Entities;
             [ReadOnly] public ComponentTypeHandle<TorchModeData> Modes;
             [ReadOnly] public ComponentTypeHandle<TorchColorData> Colors;
+            [ReadOnly] public ComponentTypeHandle<TorchBrightnessData> Brightness;
             [ReadOnly] public ComponentTypeHandle<PrefabRef> Prefabs;
             [ReadOnly] public BufferTypeHandle<EnabledEffect> Entries;
             [ReadOnly] public BufferLookup<Effect> Sources;
@@ -160,6 +162,7 @@ namespace FraggnAUT.Torches
                 var entities = chunk.GetNativeArray(Entities);
                 var modes = chunk.GetNativeArray(ref Modes);
                 var colors = chunk.GetNativeArray(ref Colors);
+                var brightness = chunk.GetNativeArray(ref Brightness);
                 var prefabs = chunk.GetNativeArray(ref Prefabs);
                 var entries = chunk.GetBufferAccessor(ref Entries);
                 var indices = new ChunkEntityEnumerator(useEnabledMask, chunkEnabledMask, chunk.Count);
@@ -168,7 +171,8 @@ namespace FraggnAUT.Torches
                     var source = prefabs[i].m_Prefab;
                     if (Torches.Kind(source) < 0 || !Sources.TryGetBuffer(source, out var native)
                         || native.Length != 1 || native[0].m_Effect != Torches.Light) continue;
-                    float desired = TorchModeRules.IsLit(modes[i].Value, Night) ? native[0].m_Intensity : 0f;
+                    int percent = brightness.Length == 0 ? TorchBrightness.Default : brightness[i].Percent;
+                    float desired = TorchBrightness.Intensity(native[0].m_Intensity, modes[i].Value, Night, percent);
                     var buffer = entries[i];
                     for (int j = 0; j < buffer.Length; j++)
                     {

@@ -2,7 +2,7 @@
  * Cities: Skylines II UI Module
  * Id: FraggnAUT.Torches
  * Author: FraggnAUT
- * Version: 1.1.0
+ * Version: 1.2.0
  * Dependencies:
  */
 const group = "FraggnAUT.Torches";
@@ -10,6 +10,7 @@ const React = window.React;
 const api = window["cs2/api"];
 const mode = api.bindValue(group, "mode", -1);
 const color = api.bindValue(group, "color", 0);
+const brightness = api.bindValue(group, "brightness", 100);
 const token = api.bindValue(group, "selectionToken", 0);
 const names = ["Always On", "Always Off", "Automatic"];
 
@@ -27,17 +28,18 @@ function hueColor(hue) {
 
 const spectrum = "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)";
 
-function ColorPicker({ value, selection }) {
+function LightControls({ value, level, selection }) {
     const [drag, setDrag] = React.useState(null);
     const cleanup = React.useRef(null);
-    const shown = drag === null ? value : drag;
+    const shown = drag && !drag.light ? drag.value : value;
+    const percent = drag && drag.light ? drag.value : level;
     const [hue, saturation] = unpack(shown);
-    const send = packed => api.trigger(group, "setColor", packed, selection);
+    const setColor = packed => api.trigger(group, "setColor", packed, selection);
+    const setBrightness = next => api.trigger(group, "setBrightness", next, selection);
     React.useEffect(() => () => { if (cleanup.current) cleanup.current(); }, []);
 
-    function slider(label, index, limit, background) {
-        const val = index === 0 ? hue : saturation;
-        const pack = next => index === 0 ? 1 + next * 101 + saturation : 1 + hue * 101 + next;
+    function slider(label, val, limit, background, pack, light = false) {
+        const send = light ? setBrightness : setColor;
         function start(event) {
             if (event.button !== 0) return;
             event.stopPropagation();
@@ -52,7 +54,7 @@ function ColorPicker({ value, selection }) {
                 if (!Number.isFinite(e.clientX)) return;
                 const f = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                 last = pack(Math.round(f * limit));
-                setDrag(last);
+                setDrag({ light, value: last });
                 const now = Date.now();
                 if (now >= nextUpdate && sent !== last) {
                     send(last);
@@ -86,6 +88,8 @@ function ColorPicker({ value, selection }) {
         React.createElement("div", {
             role: "slider", tabIndex: 0, "aria-label": label, "aria-valuemin": 0,
             "aria-valuemax": limit, "aria-valuenow": val, onMouseDown: start,
+            "aria-valuetext": light ? val + "%" : undefined,
+            title: light ? "Light only. 0% keeps the flame, 100% is the original brightness." : label,
             onKeyDown: e => {
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
                 e.preventDefault();
@@ -93,17 +97,31 @@ function ColorPicker({ value, selection }) {
                 const next = e.key === "Home" ? 0 : e.key === "End" ? limit : val + (e.key === "ArrowRight" ? 1 : -1);
                 send(pack(Math.min(limit, Math.max(0, next))));
             },
-            style: { position: "relative", width: "220px", height: "23px" }
+            style: { position: "relative", width: light ? "158px" : "220px", height: "23px" }
         },
         React.createElement("div", { style: {
             position: "absolute", top: "4px", width: "100%", height: "15px",
             background, borderRadius: "4px", pointerEvents: "none"
         }}),
+        light && React.createElement("div", { style: {
+            position: "absolute", left: "50%", top: "2px", width: "2px", height: "19px",
+            backgroundColor: "#ffffff", pointerEvents: "none"
+        }}),
         React.createElement("div", { style: {
             position: "absolute", top: "0px", left: (100 * val / limit) + "%",
             marginLeft: "-5px", width: "10px", height: "23px", borderRadius: "4px",
             backgroundColor: "#142431", border: "2px solid #ffffff", pointerEvents: "none"
-        }})));
+        }})),
+        light && React.createElement("button", {
+            type: "button", title: "Reset brightness to 100%", disabled: percent === 100,
+            "aria-label": "Reset brightness to 100%",
+            onClick: event => { event.stopPropagation(); setBrightness(100); },
+            style: {
+                width: "52px", height: "24px", marginLeft: "10px", padding: "0px",
+                fontSize: "14px", color: "#fff2c6", backgroundColor: "#344451",
+                border: "1px solid #698292", borderRadius: "4px"
+            }
+        }, percent + "%"));
     }
     return React.createElement("div", { style: { marginTop: "10px" } },
         React.createElement("div", {
@@ -113,17 +131,21 @@ function ColorPicker({ value, selection }) {
         React.createElement("button", {
             type: "button", disabled: shown === 0,
             title: "Use the original torch color or Recolor",
-            onClick: event => { event.stopPropagation(); send(0); },
+            onClick: event => { event.stopPropagation(); setColor(0); },
             style: { fontSize: "14px", color: shown === 0 ? "#fff2c6" : "#eaf3f8",
                 backgroundColor: shown === 0 ? "#48677d" : "#344451",
                 padding: "3px 9px", border: "1px solid #698292", borderRadius: "4px" }
         }, "Default")),
-        slider("Hue", 0, 360, spectrum),
-        slider("Saturation", 1, 100, "linear-gradient(to right, #ffffff, " + hueColor(hue) + ")"));
+        slider("Hue", hue, 360, spectrum, next => 1 + next * 101 + saturation),
+        slider("Saturation", saturation, 100, "linear-gradient(to right, #ffffff, " + hueColor(hue) + ")",
+            next => 1 + hue * 101 + next),
+        slider("Brightness", percent, 200, "linear-gradient(to right, #253440, #f8b54c, #fffbe4)",
+            next => next, true));
 }
 function TorchModePanel() {
     const current = api.useValue(mode);
     const setting = api.useValue(color);
+    const level = api.useValue(brightness);
     const selection = api.useValue(token);
     if (current < 0 || current >= names.length) return null;
 
@@ -153,7 +175,7 @@ function TorchModePanel() {
             }
         }, label))
     ),
-    React.createElement(ColorPicker, { key: selection, selection, value: setting }));
+    React.createElement(LightControls, { key: selection, selection, value: setting, level }));
 }
 
 function register(registry) {

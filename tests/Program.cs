@@ -23,6 +23,21 @@ static class Program
             && !TorchModeRules.AcceptClick(3, 11, 11), "Selection token and bounds");
     }
 
+    static void Brightness()
+    {
+        float Light(int level, int mode = 0, bool night = false) =>
+            TorchBrightness.Intensity(.05f, mode, night, level);
+        Check(Light(100) == .05f && Light(0) == 0f && TorchModeRules.IsLit(0, false), "Default and flame only");
+        Check(Light(50) == .025f && Light(200) == .1f, "Half and double intensity");
+        Check(Light(200, 1, true) == 0f && Light(200, 1) == 0f, "Off wins even at maximum");
+        Check(Light(200, 2) == 0f && Light(200, 2, true) == .1f, "Automatic day and night");
+        Check(Enumerable.Range(0, 200).All(i => Light(i) < Light(i + 1)), "Continuous intensity range");
+        Check(!TorchBrightness.AcceptClick(70, 5, 6) && !TorchBrightness.AcceptClick(-1, 6, 6)
+            && !TorchBrightness.AcceptClick(201, 6, 6) && TorchBrightness.AcceptClick(0, 6, 6),
+            "Stale and out-of-range events");
+        Check(Light(-1) == .05f && Light(int.MaxValue) == .05f, "Invalid stored levels default safely");
+    }
+
     static void ColorSettings()
     {
         int Pack(int h, int s) => 1 + h * 101 + s;
@@ -140,7 +155,7 @@ static class Program
 
     public static void Main()
     {
-        Modes(); ColorSettings(); Selection(); Colors(); Palette();
+        Modes(); Brightness(); ColorSettings(); Selection(); Colors(); Palette();
         Console.WriteLine($"PASS {checks} checks for modes, selection, color retries and palette");
     }
 }

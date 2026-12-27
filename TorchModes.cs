@@ -40,6 +40,21 @@ namespace FraggnAUT.Torches
         }
     }
 
+    // Separate data keeps both existing save components unchanged.
+    // The absence of this component means the native light level.
+    public struct TorchBrightnessData : IComponentData, ISerializable
+    {
+        public int Percent { get; private set; }
+
+        public TorchBrightnessData(int percent) => Percent = TorchBrightness.Normalize(percent);
+        public void Serialize<TWriter>(TWriter writer) where TWriter : IWriter => writer.Write(Percent);
+        public void Deserialize<TReader>(TReader reader) where TReader : IReader
+        {
+            reader.Read(out int percent);
+            Percent = TorchBrightness.Normalize(percent);
+        }
+    }
+
     public sealed partial class TorchModeUISystem : UISystemBase
     {
         const string Group = "FraggnAUT.Torches";
@@ -48,6 +63,7 @@ namespace FraggnAUT.Torches
         FlameRenderSystem flames;
         ValueBinding<int> mode;
         ValueBinding<int> color;
+        ValueBinding<int> brightness;
         ValueBinding<int> token;
         Entity current;
         int selectionToken;
@@ -61,6 +77,8 @@ namespace FraggnAUT.Torches
             AddBinding(mode = new ValueBinding<int>(Group, "mode", -1));
             AddBinding(color = new ValueBinding<int>(Group, "color", 0));
             AddBinding(new TriggerBinding<int, int>(Group, "setColor", SetSelectedColor));
+            AddBinding(brightness = new ValueBinding<int>(Group, "brightness", TorchBrightness.Default));
+            AddBinding(new TriggerBinding<int, int>(Group, "setBrightness", SetSelectedBrightness));
             AddBinding(token = new ValueBinding<int>(Group, "selectionToken", 0));
             AddBinding(new TriggerBinding<int, int>(Group, "setMode", SetSelectedMode));
         }
@@ -88,6 +106,37 @@ namespace FraggnAUT.Torches
             }
             mode.Update(current == Entity.Null ? -1 : flames.GetMode(current));
             color.Update(current == Entity.Null ? 0 : flames.GetColorSetting(current));
+            brightness.Update(CurrentBrightness);
+        }
+
+        int CurrentBrightness => current != Entity.Null && EntityManager.HasComponent<TorchBrightnessData>(current)
+            ? EntityManager.GetComponentData<TorchBrightnessData>(current).Percent : TorchBrightness.Default;
+
+        // The native lighting job also needs to see torches that only have a
+        // brightness or color setting. Leave their original mode untouched.
+        void EnsureMode()
+        {
+            if (!EntityManager.HasComponent<TorchModeData>(current))
+                EntityManager.AddComponentData(current, new TorchModeData());
+        }
+
+        void SetSelectedBrightness(int requested, int expectedToken)
+        {
+            if (!Active || !TorchBrightness.AcceptClick(requested, expectedToken, selectionToken)
+                || current == Entity.Null || current != GetSelectedTorch()
+                || CurrentBrightness == requested) return;
+            if (requested == TorchBrightness.Default)
+                EntityManager.RemoveComponent<TorchBrightnessData>(current);
+            else
+            {
+                EnsureMode();
+                var data = new TorchBrightnessData(requested);
+                if (EntityManager.HasComponent<TorchBrightnessData>(current))
+                    EntityManager.SetComponentData(current, data);
+                else
+                    EntityManager.AddComponentData(current, data);
+            }
+            brightness.Update(requested);
         }
 
         void SetSelectedColor(int requested, int expectedToken)
@@ -99,10 +148,7 @@ namespace FraggnAUT.Torches
                 EntityManager.RemoveComponent<TorchColorData>(current);
             else
             {
-                // Both settings share the existing lighting query. A new torch
-                // without a mode component has always been on by default.
-                if (!EntityManager.HasComponent<TorchModeData>(current))
-                    EntityManager.AddComponentData(current, new TorchModeData());
+                EnsureMode();
                 var data = new TorchColorData(requested);
                 if (EntityManager.HasComponent<TorchColorData>(current))
                     EntityManager.SetComponentData(current, data);

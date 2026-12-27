@@ -16,6 +16,24 @@ namespace FraggnAUT.Torches
             value != (int)TorchMode.AlwaysOff && (value != (int)TorchMode.Automatic || night);
     }
 
+    internal static class TorchBrightness
+    {
+        public const int Default = 100;
+        public const int Maximum = 200;
+        public static bool Valid(int percent) => (uint)percent <= Maximum;
+        public static int Normalize(int percent) => Valid(percent) ? percent : Default;
+        public static bool AcceptClick(int percent, int expected, int actual) =>
+            expected == actual && Valid(percent);
+
+        // Always start with the prefab intensity, never last frame's result.
+        // Zero only disables the light. The flame still follows the mode.
+        public static float Intensity(float source, int mode, bool night, int percent)
+        {
+            if (!TorchModeRules.IsLit(mode, night)) return 0f;
+            return percent == Default ? source : source * (Normalize(percent) / 100f);
+        }
+    }
+
     // 0 follows the material. Positive values store a hue (0..360 degrees)
     // and saturation (0..100 percent), including the hue when white is selected.
     internal static class TorchColors

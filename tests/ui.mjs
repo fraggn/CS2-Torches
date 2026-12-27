@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-let state = {mode:-1,color:0,selectionToken:41}, panel, call;
+let state = {mode:-1,color:0,brightness:100,selectionToken:41}, panel, call;
 globalThis.window = {
    React: {createElement: (type, props, ...children)=>({type,props,children})},
    "cs2/api": {bindValue:(group,key,def)=>{assert.equal(group,"FraggnAUT.Torches");assert.equal(state[key]===undefined,false);return key;}, useValue:key=>state[key], trigger:(...args)=>{call=args;}}
@@ -62,3 +62,28 @@ assert.equal(listeners.size, 0);
 header.children[1].props.onClick(mouse(10));
 assert.deepEqual(call, ["FraggnAUT.Torches","setColor",0,41]);
 console.log("PASS slider events, bounds, saved hue, drag cleanup and reset");
+
+const level = controls()[3];
+assert.equal(level.children[2].children[0], "100%");
+assert.equal(level.children[2].props.disabled, true);
+const bar = level.children[1].props;
+bar.onMouseDown(mouse(200));
+assert.deepEqual(call, ["FraggnAUT.Torches","setBrightness",100,41]);
+listeners.get("mouseup")({type: "mouseup", clientX: 450});
+assert.equal(call[2], 200);
+bar.onMouseDown(mouse(171));
+listeners.get("mouseup")({type: "mouseup", clientX: 0});
+assert.equal(call[2], 0);
+assert.equal(listeners.size, 0);
+state.brightness = 0;
+const dim = controls()[3];
+assert.equal(dim.children[2].children[0], "0%");
+dim.children[2].props.onClick(mouse(10));
+assert.deepEqual(call, ["FraggnAUT.Torches","setBrightness",100,41]);
+dim.children[1].props.onMouseDown(mouse(247));
+state.selectionToken = 42;
+clean();
+assert.equal(listeners.size, 0);
+controls()[3].children[1].props.onKeyDown({...mouse(0), key: "End"});
+assert.deepEqual(call, ["FraggnAUT.Torches","setBrightness",200,42]);
+console.log("PASS brightness drag, endpoints, reset and selection changes");
