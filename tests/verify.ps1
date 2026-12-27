@@ -11,7 +11,7 @@ node "$PSScriptRoot\ui.mjs"
 if ($LASTEXITCODE) { throw 'Panel tests failed' }
 
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($dll).ProductVersion
-if ($version -ne '1.0.1' -or
+if ($version -ne '1.1.0' -or
     !(Select-String -Quiet -SimpleMatch -LiteralPath "$root\FraggnAUT.Torches.mjs" -Pattern "Version: $version")) {
     throw 'DLL and UI release versions must match'
 }
@@ -35,7 +35,7 @@ foreach ($ref in $assembly.GetReferencedAssemblies()) {
 }
 $null = $assembly.GetTypes()
 $guard = $assembly.GetType('FraggnAUT.Torches.LightTarget', $true)
-$target = $guard.GetMethod('Matches')
+$target = $guard.GetMethod('MatchesPlacedTorch')
 $index = $guard.GetMethod('ValidIndex')
 $owner = [Unity.Entities.Entity]::new()
 $owner.Index = 7
@@ -47,11 +47,17 @@ $state.m_Prefab = $light
 $enabled = [Game.Effects.EnabledEffectFlags]::IsLight -bor [Game.Effects.EnabledEffectFlags]::IsEnabled
 $state.m_Flags = $enabled
 if (!$target.Invoke($null, @($state,$owner,$light))) { throw 'Valid light rejected' }
+$stale = $enabled -bor [Game.Effects.EnabledEffectFlags]::TempOwner
+$state.m_Flags = $stale
+if (!$target.Invoke($null, @($state,$owner,$light))) { throw 'Placed torch with stale TempOwner rejected' }
+$state.m_EffectIndex = 1
+if ($target.Invoke($null, @($state,$owner,$light))) { throw 'Wrong effect slot accepted' }
+$state.m_EffectIndex = 0
 if ($target.Invoke($null, @($state,$light,$light)) -or $target.Invoke($null, @($state,$owner,$owner))) {
     throw 'Foreign owner or light accepted'
 }
-foreach ($reason in 'Deleted','TempOwner','WrongPrefab','OwnerCollapsed') {
-    $state.m_Flags = $enabled -bor [Game.Effects.EnabledEffectFlags]$reason
+foreach ($reason in 'Deleted','WrongPrefab','OwnerCollapsed') {
+    $state.m_Flags = $stale -bor [Game.Effects.EnabledEffectFlags]$reason
     if ($target.Invoke($null, @($state,$owner,$light))) { throw "Accepted $reason" }
 }
 $state.m_Flags = [Game.Effects.EnabledEffectFlags]::IsLight

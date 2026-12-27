@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections;
 using Game.Prefabs;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -10,26 +11,21 @@ namespace FraggnAUT.Torches
     {
         const string LightName = "fraggntorchrecolorlight";
         const string LightCid = "087bcc3af6d15e67be1f90c45e75f001";
-        readonly Entity wood, bamboo, wallWood, wallForged;
+        readonly FixedList128Bytes<Entity> entities;
         public readonly Entity Light;
         public bool Ready => Light != Entity.Null;
 
-        TorchPrefabs(Entity[] ids, Entity light)
+        TorchPrefabs(FixedList128Bytes<Entity> entities, Entity light)
         {
-            wood = ids[0];
-            bamboo = ids[1];
-            wallWood = ids[2];
-            wallForged = ids[3];
+            this.entities = entities;
             Light = light;
         }
 
         public int Kind(Entity prefab)
         {
             if (prefab == Entity.Null) return -1;
-            if (prefab == wood) return 0;
-            if (prefab == bamboo) return 1;
-            if (prefab == wallWood) return 2;
-            if (prefab == wallForged) return 3;
+            for (int i = 0; i < entities.Length; ++i)
+                if (entities[i] == prefab) return i;
             return -1;
         }
 
@@ -37,27 +33,43 @@ namespace FraggnAUT.Torches
         {
             public readonly string Name, Cid;
             public readonly float3 Offset;
+            public readonly bool Wall;
             public Definition(string name, string cid, float3 offset)
             {
                 Name = name;
                 Cid = cid;
                 Offset = offset;
+                Wall = name.StartsWith("TorchWall", StringComparison.Ordinal);
             }
         }
 
         static readonly Definition[] Definitions =
         {
-            new Definition("TorchWood01", "f01d5f953c0641ad7be5a421127911cc", new float3(0, 1.97f, 0)),
-            new Definition("TorchBamboo01", "9444df38e98548b3037e112e06c5d421", new float3(0, 1.96f, 0)),
-            new Definition("TorchWallWood01", "3e572f84db94388e61f796db26127bb0", new float3(0, .7735f, .3669f)),
-            new Definition("TorchWallForged01", "316560b2a78e6b8dbd2ddebceda46416", new float3(0, .577f, .214f)),
+            new Definition("TorchWood01", "f01d5f953c0641ad7be5a421127911cc", new float3(0f, 1.97f, 0f)),
+            new Definition("TorchWallWood01", "3e572f84db94388e61f796db26127bb0", new float3(0f, 0.7735f, 0.3669f)),
+            new Definition("TorchBamboo01", "9444df38e98548b3037e112e06c5d421", new float3(0f, 1.96f, 0f)),
+            new Definition("TorchWallBamboo01", "b219369f245c5950bf88b1d0c9041fea", new float3(0f, 0.785391f, 0.323192f)),
+            new Definition("TorchForged01", "46e9306d15ec5a648e98d8bcb60a83a3", new float3(0f, 1.79f, 0f)),
+            new Definition("TorchWallForged01", "316560b2a78e6b8dbd2ddebceda46416", new float3(0f, 0.577f, 0.214f)),
+            new Definition("TorchBasket01", "fc5c988460485677a9475c0e65a84ae6", new float3(0f, 1.72f, 0f)),
+            new Definition("TorchWallBasket01", "edcf189f0aaa5acfadb370b05fa2152b", new float3(0f, 0.605f, 0.294f)),
+            new Definition("TorchGuard01", "f931ee124f4d5ec4ab2474f6363ad857", new float3(0f, 1.886f, 0f)),
+            new Definition("TorchWallGuard01", "85bfbaa5083a569c8b7e5ea5f9dca84c", new float3(0f, 0.681f, 0.232f)),
+            new Definition("TorchInox01", "b5e5c361d6ca52a3b73f19c4b1033078", new float3(0f, 1.77f, 0f)),
+            new Definition("TorchWallInox01", "000cb0e17d5a519ca41d2f563386c795", new float3(0f, 0.573f, 0.245f)),
+            new Definition("TorchGraphite01", "a8e44f1db113581b8729a3b994b9641a", new float3(0f, 1.58f, 0f)),
+            new Definition("TorchWallGraphite01", "72448c8dd5ec55378f33cf9bfe05937c", new float3(0f, 0.587f, 0.226f)),
         };
+        public static int Count => Definitions.Length;
+        public static bool IsWall(int kind) => Definitions[kind].Wall;
         public static float3 Offset(int kind) => Definitions[kind].Offset;
 
         public static TorchPrefabs Resolve(PrefabSystem prefabs, out int count)
         {
             count = 0;
-            var ids = new Entity[Definitions.Length];
+            var ids = new FixedList128Bytes<Entity>();
+            if (Definitions.Length > ids.Capacity) throw new InvalidOperationException("Torch prefab list exceeds capacity.");
+            ids.Length = Definitions.Length;
             Entity light = Entity.Null;
             for (int i = 0; i < Definitions.Length; i++)
             {
@@ -72,7 +84,8 @@ namespace FraggnAUT.Torches
                     || !string.Equals(effect.asset.id.guid.ToString(), LightCid, StringComparison.OrdinalIgnoreCase)
                     || !prefabs.TryGetEntity(effect, out Entity linked) || linked == Entity.Null
                     || (light != Entity.Null && linked != light)
-                    || !prefabs.TryGetEntity(p, out ids[i]) || ids[i] == Entity.Null) continue;
+                    || !prefabs.TryGetEntity(p, out Entity entity) || entity == Entity.Null) continue;
+                ids[i] = entity;
                 light = linked;
                 count++;
             }

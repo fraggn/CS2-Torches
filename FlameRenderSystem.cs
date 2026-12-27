@@ -40,6 +40,8 @@ namespace FraggnAUT.Torches
         bool lastNight;
         internal int GetMode(Entity e) => EntityManager.HasComponent<TorchModeData>(e)
             ? EntityManager.GetComponentData<TorchModeData>(e).Value : 0;
+        internal int GetColorSetting(Entity e) => EntityManager.HasComponent<TorchColorData>(e)
+            ? EntityManager.GetComponentData<TorchColorData>(e).Value : 0;
         internal void InvalidateModes() => nextScan = nextBuild = 0;
 
         const uint Warm = FlamePalette.Warm;
@@ -52,7 +54,12 @@ namespace FraggnAUT.Torches
 
         uint ReadColor(Entity e, int kind)
         {
-            // Read the same rendered color buffer used by the game and Recolor.
+            if (EntityManager.HasComponent<TorchColorData>(e))
+            {
+                var setting = EntityManager.GetComponentData<TorchColorData>(e);
+                if (setting.Value != 0) return setting.Rgb;
+            }
+            // Default follows the original material, including optional Recolor changes.
             if (kind < 0 || !EntityManager.HasBuffer<Game.Rendering.MeshColor>(e))
                 return Warm;
             var colors = EntityManager.GetBuffer<Game.Rendering.MeshColor>(e, true);
@@ -312,8 +319,8 @@ namespace FraggnAUT.Torches
                 int phase = (int)((uint)c.Entity.Index * 2654435761u % Frames);
                 int f = ((int)(time * (selected.Count <= 128 ? 18 : 14)) + phase) % Frames;
                 Frame frame = c.Detailed ? frames[f] : lowFrames[f];
-                float w = (c.Kind < 2 ? .185f : .115f) * fade * (1 + .07f * Mathf.Sin(time * 8.7f + phase));
-                float h = (c.Kind < 2 ? .30f : .19f) * fade
+                float w = (TorchPrefabs.IsWall(c.Kind) ? .115f : .185f) * fade * (1 + .07f * Mathf.Sin(time * 8.7f + phase));
+                float h = (TorchPrefabs.IsWall(c.Kind) ? .19f : .30f) * fade
                     * (1 + .11f * Mathf.Sin(time * 7.3f + phase) + .05f * Mathf.Sin(time * 12.1f + phase));
                 Vector3 b = c.Anchor - origin;
                 int k = verts.Count;
@@ -396,7 +403,7 @@ namespace FraggnAUT.Torches
                     Torches = TorchPrefabs.Resolve(prefabs, out int count);
                     if (!Torches.Ready && (count != OwnPrefabCount || !warned))
                     {
-                        Mod.Log.Warn("Compatible torch prefabs found: " + count + "/4. Flames hidden.");
+                        Mod.Log.Warn("Compatible torch prefabs found: " + count + "/" + TorchPrefabs.Count + ". Flames hidden.");
                         warned = true;
                     }
                     OwnPrefabCount = count;

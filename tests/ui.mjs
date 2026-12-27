@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-let state = {mode:-1,selectionToken:41}, panel, call;
+let state = {mode:-1,color:0,selectionToken:41}, panel, call;
 globalThis.window = {
    React: {createElement: (type, props, ...children)=>({type,props,children})},
    "cs2/api": {bindValue:(group,key,def)=>{assert.equal(group,"FraggnAUT.Torches");assert.equal(state[key]===undefined,false);return key;}, useValue:key=>state[key], trigger:(...args)=>{call=args;}}
@@ -22,3 +22,43 @@ for(const m of [0,1,2]){
     })
 }
 console.log("PASS UI mock - hidden for invalid modes, correct disabled state, all 6 alternate clicks sent expected selection token and mode");
+const listeners = new Map();
+let clean;
+Object.assign(window, {
+    addEventListener: (key, fn) => listeners.set(key, fn),
+    removeEventListener: (key, fn) => { if (listeners.get(key) === fn) listeners.delete(key); }
+});
+Object.assign(window.React, {
+    useState: initial => [initial, () => {}],
+    useRef: current => ({current}),
+    useEffect: fn => { clean = fn(); }
+});
+function controls() {
+    const picker = panel().children[2];
+    return picker.type(picker.props).children;
+}
+const mouse = clientX => ({ clientX, button: 0, currentTarget: {
+    getBoundingClientRect: () => ({left: 100, width: 200})
+}, stopPropagation() {}, preventDefault() {} });
+assert.ok(controls()[0].children[1].props.disabled);
+state.color = 1 + 101 * 42 + 75;
+const [header, hue, saturation] = controls();
+hue.children[1].props.onMouseDown(mouse(200));
+assert.deepEqual(call, ["FraggnAUT.Torches","setColor",1 + 101 * 180 + 75,41]);
+listeners.get("mousemove")(mouse(600));
+listeners.get("mouseup")({type: "mouseup", clientX: 500});
+assert.equal(call[2], 1 + 101 * 360 + 75);
+assert.equal(listeners.size, 0);
+hue.children[1].props.onMouseDown(mouse(100));
+listeners.get("mouseup")({type: "mouseup", clientX: 225});
+assert.equal(call[2], 1 + 101 * 225 + 75);
+saturation.children[1].props.onMouseDown(mouse(50));
+assert.equal(call[2], 1 + 101 * 42);
+listeners.get("blur")();
+assert.equal(listeners.size, 0);
+saturation.children[1].props.onMouseDown(mouse(180));
+clean();
+assert.equal(listeners.size, 0);
+header.children[1].props.onClick(mouse(10));
+assert.deepEqual(call, ["FraggnAUT.Torches","setColor",0,41]);
+console.log("PASS slider events, bounds, saved hue, drag cleanup and reset");

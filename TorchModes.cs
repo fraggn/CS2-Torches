@@ -21,6 +21,25 @@ namespace FraggnAUT.Torches
         }
     }
 
+    public struct TorchColorData : IComponentData, ISerializable
+    {
+        public int Value { get; private set; }
+        public uint Rgb { get; private set; }
+
+        public TorchColorData(int value)
+        {
+            Value = TorchColors.Normalize(value);
+            Rgb = TorchColors.Rgb(Value);
+        }
+
+        public void Serialize<TWriter>(TWriter writer) where TWriter : IWriter => writer.Write(Value);
+        public void Deserialize<TReader>(TReader reader) where TReader : IReader
+        {
+            reader.Read(out int value);
+            this = new TorchColorData(value);
+        }
+    }
+
     public sealed partial class TorchModeUISystem : UISystemBase
     {
         const string Group = "FraggnAUT.Torches";
@@ -28,6 +47,7 @@ namespace FraggnAUT.Torches
         SelectedInfoUISystem selection;
         FlameRenderSystem flames;
         ValueBinding<int> mode;
+        ValueBinding<int> color;
         ValueBinding<int> token;
         Entity current;
         int selectionToken;
@@ -39,6 +59,8 @@ namespace FraggnAUT.Torches
             selection = World.GetOrCreateSystemManaged<SelectedInfoUISystem>();
             flames = World.GetOrCreateSystemManaged<FlameRenderSystem>();
             AddBinding(mode = new ValueBinding<int>(Group, "mode", -1));
+            AddBinding(color = new ValueBinding<int>(Group, "color", 0));
+            AddBinding(new TriggerBinding<int, int>(Group, "setColor", SetSelectedColor));
             AddBinding(token = new ValueBinding<int>(Group, "selectionToken", 0));
             AddBinding(new TriggerBinding<int, int>(Group, "setMode", SetSelectedMode));
         }
@@ -65,6 +87,31 @@ namespace FraggnAUT.Torches
                 token.Update(selectionToken);
             }
             mode.Update(current == Entity.Null ? -1 : flames.GetMode(current));
+            color.Update(current == Entity.Null ? 0 : flames.GetColorSetting(current));
+        }
+
+        void SetSelectedColor(int requested, int expectedToken)
+        {
+            if (!Active || !TorchColors.AcceptClick(requested, expectedToken, selectionToken)
+                || current == Entity.Null || current != GetSelectedTorch()
+                || flames.GetColorSetting(current) == requested) return;
+            if (requested == 0)
+                EntityManager.RemoveComponent<TorchColorData>(current);
+            else
+            {
+                // Both settings share the existing lighting query. A new torch
+                // without a mode component has always been on by default.
+                if (!EntityManager.HasComponent<TorchModeData>(current))
+                    EntityManager.AddComponentData(current, new TorchModeData());
+                var data = new TorchColorData(requested);
+                if (EntityManager.HasComponent<TorchColorData>(current))
+                    EntityManager.SetComponentData(current, data);
+                else
+                    EntityManager.AddComponentData(current, data);
+            }
+            color.Update(requested);
+            flames.Colors.Forget(current);
+            flames.InvalidateModes();
         }
 
         void SetSelectedMode(int requested, int expectedToken)

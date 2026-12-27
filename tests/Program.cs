@@ -23,6 +23,36 @@ static class Program
             && !TorchModeRules.AcceptClick(3, 11, 11), "Selection token and bounds");
     }
 
+    static void ColorSettings()
+    {
+        int Pack(int h, int s) => 1 + h * 101 + s;
+        Check(TorchColors.Rgb(0) == FlamePalette.Warm, "Default flame");
+        Check(TorchColors.Normalize(-1) == 0 && TorchColors.Normalize(36462) == 0, "Invalid color in save");
+        Check(!TorchColors.AcceptClick(1, 41, 42) && !TorchColors.AcceptClick(int.MaxValue, 42, 42)
+            && !TorchColors.AcceptClick(-1, 42, 42), "Stale click or invalid color");
+        var rgb = Enumerable.Range(0, 7).Select(i => TorchColors.Rgb(Pack(i * 60, 100))).ToArray();
+        Check(rgb.SequenceEqual(new uint[] {0xff0000, 0xffff00, 0x00ff00, 0x00ffff, 0x0000ff, 0xff00ff, 0xff0000}),
+            "Hue wheel, including both endpoints");
+        Check(TorchColors.Rgb(Pack(147, 0)) == 0xffffff && TorchColors.Rgb(Pack(0, 50)) == 0xff3737,
+            "White and partial saturation");
+        Check(Enumerable.Range(1, 36461).All(i => TorchColors.Normalize(i) == i
+            && TorchColors.Rgb(i) <= 0xffffff && TorchColors.Rgb(i) >= 255), "Valid slider range");
+        var palette = new FlamePalette();
+        palette.BeginScan();
+        foreach (var color in rgb) palette.Request(color);
+        palette.Resolve();
+        Check(rgb.All(c => palette[palette.Slot(c)] == c), "Wheel colors fit at once");
+        var cache = new LightColors<int>(2);
+        cache.Acknowledge(11, rgb[0]);
+        cache.Acknowledge(12, rgb[0]);
+        cache.Forget(11);
+        cache.BeginScan();
+        cache.Observe(11, rgb[0]);
+        cache.Observe(12, rgb[0]);
+        cache.EndScan();
+        Check(cache.Pending.Count == 1 && cache.Pending[0].Key == 11, "Reset refreshes the selected torch only");
+    }
+
     static void Selection()
     {
         var nearest = new Nearest<int>(1024);
@@ -110,7 +140,7 @@ static class Program
 
     public static void Main()
     {
-        Modes(); Selection(); Colors(); Palette();
+        Modes(); ColorSettings(); Selection(); Colors(); Palette();
         Console.WriteLine($"PASS {checks} checks for modes, selection, color retries and palette");
     }
 }

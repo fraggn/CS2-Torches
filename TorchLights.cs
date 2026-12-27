@@ -9,16 +9,20 @@ using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
+using Unity.Mathematics;
 
 namespace FraggnAUT.Torches
 {
     internal static class LightTarget
     {
         const EnabledEffectFlags Required = EnabledEffectFlags.IsLight | EnabledEffectFlags.IsEnabled;
-        const EnabledEffectFlags Excluded = EnabledEffectFlags.Deleted | EnabledEffectFlags.TempOwner |
+        const EnabledEffectFlags Excluded = EnabledEffectFlags.Deleted |
             EnabledEffectFlags.WrongPrefab | EnabledEffectFlags.OwnerCollapsed;
 
-        public static bool Matches(in EnabledEffectData state, Entity owner, Entity light) =>
+        // Both callers exclude Game.Tools.Temp and Deleted on the owner entity.
+        // The effect can retain TempOwner even after placement. Leave the game's
+        // flags intact and verify the current owner, effect slot and light prefab.
+        public static bool MatchesPlacedTorch(in EnabledEffectData state, Entity owner, Entity light) =>
             state.m_Owner == owner && state.m_Prefab == light && state.m_EffectIndex == 0
             && (state.m_Flags & Required) == Required && (state.m_Flags & Excluded) == 0;
 
@@ -65,7 +69,7 @@ namespace FraggnAUT.Torches
                         if (!LightTarget.ValidIndex(entry, list.Length)) continue;
                         int index = entry.m_EnabledIndex;
                         var state = list[index];
-                        if (!LightTarget.Matches(state, e, light)) continue;
+                        if (!LightTarget.MatchesPlacedTorch(state, e, light)) continue;
                         state.m_Flags |= EnabledEffectFlags.OwnerUpdated;
                         list[index] = state;
                         flames.Colors.Acknowledge(e, request.Value);
@@ -122,6 +126,7 @@ namespace FraggnAUT.Torches
                     Night = flags.GetData().m_IsNightTime,
                     Entities = GetEntityTypeHandle(),
                     Modes = GetComponentTypeHandle<TorchModeData>(true),
+                    Colors = GetComponentTypeHandle<TorchColorData>(true),
                     Prefabs = GetComponentTypeHandle<PrefabRef>(true),
                     Entries = GetBufferTypeHandle<EnabledEffect>(true),
                     Sources = GetBufferLookup<Effect>(true),
@@ -143,6 +148,7 @@ namespace FraggnAUT.Torches
             public bool Night;
             [ReadOnly] public EntityTypeHandle Entities;
             [ReadOnly] public ComponentTypeHandle<TorchModeData> Modes;
+            [ReadOnly] public ComponentTypeHandle<TorchColorData> Colors;
             [ReadOnly] public ComponentTypeHandle<PrefabRef> Prefabs;
             [ReadOnly] public BufferTypeHandle<EnabledEffect> Entries;
             [ReadOnly] public BufferLookup<Effect> Sources;
@@ -153,6 +159,7 @@ namespace FraggnAUT.Torches
             {
                 var entities = chunk.GetNativeArray(Entities);
                 var modes = chunk.GetNativeArray(ref Modes);
+                var colors = chunk.GetNativeArray(ref Colors);
                 var prefabs = chunk.GetNativeArray(ref Prefabs);
                 var entries = chunk.GetBufferAccessor(ref Entries);
                 var indices = new ChunkEntityEnumerator(useEnabledMask, chunkEnabledMask, chunk.Count);
@@ -169,8 +176,17 @@ namespace FraggnAUT.Torches
                         if (!LightTarget.ValidIndex(entry, Lights.Length)) continue;
                         int index = entry.m_EnabledIndex;
                         var state = Lights[index];
-                        if (!LightTarget.Matches(state, entities[i], Torches.Light)
-                            || state.m_Intensity == desired) continue;
+                        if (!LightTarget.MatchesPlacedTorch(state, entities[i], Torches.Light)) continue;
+                        if (colors.Length != 0 && colors[i].Value != 0)
+                        {
+                            // This pack's light encodes unit RGB as 96 in the effect scale.
+                            // Always derive from the saved color, never multiply last frame's tint.
+                            uint rgb = colors[i].Rgb;
+                            float3 scale = new float3(rgb >> 16, (rgb >> 8) & 255, rgb & 255) * (96f / 255f);
+                            if (state.m_Intensity == desired && math.all(state.m_Scale == scale)) continue;
+                            state.m_Scale = scale;
+                        }
+                        else if (state.m_Intensity == desired) continue;
                         state.m_Intensity = desired;
                         Lights[index] = state;
                     }

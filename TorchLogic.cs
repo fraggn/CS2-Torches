@@ -16,6 +16,39 @@ namespace FraggnAUT.Torches
             value != (int)TorchMode.AlwaysOff && (value != (int)TorchMode.Automatic || night);
     }
 
+    // 0 follows the material. Positive values store a hue (0..360 degrees)
+    // and saturation (0..100 percent), including the hue when white is selected.
+    internal static class TorchColors
+    {
+        internal static bool Valid(int value) => (uint)value <= 361 * 101;
+        internal static int Normalize(int value) => Valid(value) ? value : 0;
+        internal static bool AcceptClick(int value, int expected, int actual) =>
+            expected == actual && Valid(value);
+
+        // Convert the display ramp to the linear RGB used by the game. Run
+        // only on edit and load, outside the per-frame lighting job.
+        static uint Linear(double value) => (uint)Math.Round(255 * (value <= 0.04045
+            ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4)));
+
+        internal static uint Rgb(int value)
+        {
+            if (value == 0 || !Valid(value)) return FlamePalette.Warm;
+            int hue = (value - 1) / 101;
+            double saturation = ((value - 1) % 101) / 100.0;
+            uint low = Linear(1 - saturation);
+            uint mid = Linear(1 - saturation * Math.Abs(hue % 120 - 60) / 60.0);
+            switch (hue / 60)
+            {
+                case 1: return (mid << 16) | 0x00ff00 | low;
+                case 2: return (low << 16) | 0x00ff00 | mid;
+                case 3: return (low << 16) | (mid << 8) | 0xff;
+                case 4: return (mid << 16) | (low << 8) | 0xff;
+                case 5: return 0xff0000 | (low << 8) | mid;
+                default: return 0xff0000 | (mid << 8) | low;
+            }
+        }
+    }
+
     // Only eligible items enter this collection. The common case is a single sort.
     // On overflow, a max-heap keeps the farthest retained item at the root.
     internal sealed class Nearest<T> where T : IComparable<T>
@@ -93,6 +126,8 @@ namespace FraggnAUT.Torches
             acknowledged = next;
             next = old;
         }
+
+        public void Forget(TKey key) => acknowledged.Remove(key);
 
         public void Acknowledge(TKey key, uint color) => acknowledged[key] = color;
 

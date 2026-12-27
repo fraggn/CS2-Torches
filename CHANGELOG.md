@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+- Adjust the flame and light color of each torch with built-in Hue and Saturation sliders. No Recolor installation is needed. Choose Default to use the original color or an optional Recolor override.
+- Keep the color setting separate from the existing lighting mode. Turning a torch off and on preserves its color.
+- Fix lights staying on or keeping their old color after placement when the game retains a preview flag on the light. The mod checks whether the torch itself is still a preview.
+- Add ten torches to complete seven pairs of standing and wall-mounted props. Keep the iron basket on its wooden shaft and add two contemporary styles, Stainless Steel and Graphite.
+- Update the four original models in place. Keep their prefab names, content IDs, flame anchors and saved lighting modes.
+- Use 188Ã¢â‚¬â€œ200 triangles per main model and 12Ã¢â‚¬â€œ18 per distant model, excluding the separately rendered flames.
+- Use the same light intensity of 0.05 for every design and mounting style. This reduces glare when a torch is close to a wall.
+- Resolve all 14 prefabs and their native light from the matching asset package. Preserve the assembly identity and serialized mode component.
+
 ## 1.0.1
 
 - Select the nearest 1,024 lit torches in the camera area. Off-screen, switched-off and temporary objects no longer use up the flame budget.
